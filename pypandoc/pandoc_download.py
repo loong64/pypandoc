@@ -22,6 +22,19 @@ DEFAULT_TARGET_FOLDER = {
     "darwin": "~/Applications/pandoc",
 }
 
+_ARCH_CONFIG = {
+    "arm": ("jgm/pandoc", "arm"),
+    "aarch": ("jgm/pandoc", "arm"),
+    "loong": ("loong64/pandoc", "loong"),
+}
+
+
+def _get_arch_config(uname):
+    for prefix, config in _ARCH_CONFIG.items():
+        if uname.startswith(prefix):
+            return config
+    return "jgm/pandoc", "amd"
+
 
 class _NoAuthRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Strips Authorization header on cross-domain redirects.
@@ -109,8 +122,10 @@ def _get_pandoc_urls(version="latest"):
         (e.g. "latest" will be resolved to the actual one)
     """
     # Use GitHub API instead of scraping HTML release pages
+    uname = platform.uname()[4]
+    repo, processor_architecture = _get_arch_config(uname)
     url = (
-        "https://api.github.com/repos/jgm/pandoc/releases/"
+        f"https://api.github.com/repos/{repo}/releases/"
         + ("tags/" if version != "latest" else "")
         + version
     )
@@ -122,12 +137,8 @@ def _get_pandoc_urls(version="latest"):
     # read json response
     data = json.loads(response.read())
     # regex for the binaries
-    uname = platform.uname()[4]
-    processor_architecture = (
-        "arm" if uname.startswith("arm") or uname.startswith("aarch") else "amd"
-    )
     regex = re.compile(
-        rf"/jgm/pandoc/releases/download/.*"
+        rf"/{repo}/releases/download/.*"
         rf"(?:{processor_architecture}|x86|mac).*\.(?:msi|deb|pkg)"
     )
     # actual pandoc version
